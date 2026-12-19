@@ -218,7 +218,16 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
   } else{model_stan <- bayesReact::construct_motif_model(model = "BF")}
 
   # fit model for each motif m
-  act_motif <- lapply(motif_names, function(m) act_motif_m(in_seq_motif_data = list(FC_rank = FC_rank, motif_probs = motif_probs[,m], motif_counts = motif_counts[,m]), motif = m))
+  #act_motif <- lapply(motif_names, function(m) act_motif_m(in_seq_motif_data = list(FC_rank = FC_rank, motif_probs = motif_probs[,m], motif_counts = motif_counts[,m]), motif = m))
+  act_motif <- lapply(motif_names, function(m) { # for parallel, ensure partition switching when last motif has zero obs (no successful fit).
+    while (parallel && partition < nr_motif_part && !(m %in% colnames(motif_probs))) {
+      partition <<- partition + 1
+      cat(paste0("Loading motif partition ", partition, ".\n"))
+      motif_probs <<- readRDS(paste0(partition, "_motif_probs.rds"))
+      motif_counts <<- readRDS(paste0(partition, "_motif_counts.rds"))
+    }
+    act_motif_m(in_seq_motif_data = list(FC_rank = FC_rank, motif_probs = motif_probs[,m], motif_counts = motif_counts[,m]), motif = m)
+  })
   # generate output matrices
   if (output_type == "activity_summary"){
     motif_a_mean <- do.call(cbind, lapply(act_motif, function(x) x$mean))
