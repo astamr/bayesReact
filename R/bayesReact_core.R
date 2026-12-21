@@ -84,20 +84,21 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
       # return 0 format given output type
       if (output_type == "activity") {return(stats::setNames(rep(0, inlist$C), colnames(in_seq_motif_data$FC_rank)))}
       if (output_type == "activity_summary") {
+        no_act_param <- if (model == "bayesReact_2param") 0.5 else 0 # handle 2 param model
         out <- data.frame(
-          mean = rep(0, inlist$C),
+          mean = rep(no_act_param, inlist$C),
           activity = rep(0, inlist$C),
           post_prob = rep(0, inlist$C),
           sd = rep(0, inlist$C),
           stringsAsFactors = FALSE)
-        out[[paste0(CI[1] * 100, "%")]] <- 0
-        out[[paste0(CI[2] * 100, "%")]] <- 0
+        out[[paste0(CI[1] * 100, "%")]] <- no_act_param
+        out[[paste0(CI[2] * 100, "%")]] <- no_act_param
         out$n_eff <- 0
         out$Rhat <- 0
         if (model == "BF") {out$lBF <- 0}
         rownames(out) <- colnames(in_seq_motif_data$FC_rank)
         return(out)}
-      if (output_type == "full_posterior") {return(list(a = matrix(0, nrow = 1, ncol = inlist$C)))}
+      if (output_type == "full_posterior") {return(list(a = matrix(no_act_param, nrow = 1, ncol = inlist$C)))}
       if (output_type == "full_model") {return(NA)}}
 
     # if running in BF mode
@@ -121,7 +122,7 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
       if(output_type == "activity") return(unlist(BF_out))
     }
     # fit model for motif m
-    m_out <- bayesReact::fit_motif_model(input = inlist, model = model_stan, output_type = output_type, CI = CI,
+    m_out <- bayesReact::fit_motif_model(input = inlist, model = model_stan, model_type = model, output_type = output_type, CI = CI,
                                 iterations = MCMC_iterations, chains = MCMC_chains, warmup = MCMC_warmup, cores = MCMC_cores,
                                 keep_warmup = MCMC_keep_warmup, posterior_approx = posterior_approx)
 
@@ -150,9 +151,7 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
     if(!identical(rownames(FC_rank), names(motif_probs))) stop("rownames(FC_rank) and names(motif_probs) are not identical. Please check if the same gene IDs/names are used?" , call. = F)
 
     # define STAN model
-    if(ncol(FC_rank) != 1){ # handles dim issues, when C = 1
-      model_stan <- bayesReact::construct_motif_model(model = model)
-    } else{model_stan <- bayesReact::construct_motif_model(model = "BF")}
+    model_stan <- bayesReact::construct_motif_model(model = model)
     # fit model for motif
     act_motif <- act_motif_m(in_seq_motif_data = list(FC_rank = FC_rank, motif_probs = motif_probs, motif_counts = motif_counts), "motif")
 
@@ -213,9 +212,7 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
 
   ## Estimate activity for each motif m ##
   # define STAN model
-  if(ncol(FC_rank) != 1){ # handles dim issues, when C = 1
-    model_stan <- bayesReact::construct_motif_model(model = model)
-  } else{model_stan <- bayesReact::construct_motif_model(model = "BF")}
+  model_stan <- bayesReact::construct_motif_model(model = model)
 
   # fit model for each motif m
   #act_motif <- lapply(motif_names, function(m) act_motif_m(in_seq_motif_data = list(FC_rank = FC_rank, motif_probs = motif_probs[,m], motif_counts = motif_counts[,m]), motif = m))

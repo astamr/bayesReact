@@ -139,8 +139,9 @@ fit_motif_model <- function(input, model, model_type = "bayesReact", output_type
     m_fit_stats <- rstan::summary(m, probs = c(CI[1], CI[2]))$summary
     m_fit_stats <- as.data.frame(m_fit_stats)
     m_fit_stats <- m_fit_stats[-dim(m_fit_stats)[[1]],] # remove last row with lp__
-    m_fit_stats$post_prob <- -(stats::pnorm(0, mean = abs(m_fit_stats$mean), sd = m_fit_stats$sd, log.p = T) + log(2))
-    m_fit_stats$activity <- m_fit_stats$post_prob*sign(m_fit_stats$mean)
+    no_act <- if (model_type == "bayesReact_2param") 0.5 else 0 # handle tau from two parameter model
+    m_fit_stats$post_prob <- -(stats::pnorm(0, mean = abs(m_fit_stats$mean - no_act), sd = m_fit_stats$sd, log.p = T) + log(2))
+    m_fit_stats$activity <- m_fit_stats$post_prob*sign(m_fit_stats$mean - no_act)
 
     if (model_type == "BF"){
       m_fit_stats$lBF <- lBF

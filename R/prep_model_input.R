@@ -103,9 +103,9 @@ prep_model_input <- function(in_seq_motif_data, threshold_motif_prob = 1e-10, th
   inlist <- list(
     K = sum(d_list$n[,1]),
     C = d_list$C,
-    sum_log_l = sum_log_l,
-    sum_log_r = sum_log_r,
-    sum_log_1_minus_r = sum_log_1_minus_r
+    sum_log_l = as.array(sum_log_l),
+    sum_log_r = as.array(sum_log_r),
+    sum_log_1_minus_r = as.array(sum_log_1_minus_r)
   )
   return(inlist)
 }
