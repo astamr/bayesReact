@@ -35,14 +35,17 @@ fit_motif_model <- function(input, model, model_type = "bayesReact", output_type
 
   ## Laplace approximation of posterior distribution ##
   if (posterior_approx == "Laplace"){
-    a_init <- stats::rnorm(1, 0, 1) # avoid init at extreme values
+    two_param <- model_type == "bayesReact_2param"
+    a_init <- if (two_param) {
+      list(alpha = as.array(rep(1, input$C)), beta = as.array(rep(1, input$C))) # start at uniform Beta(1, 1)
+    } else {stats::rnorm(1, 0, 1)} # avoid init at extreme values
     m <- rstan::optimizing(model,
                            data = input,
                            init = a_init,
-                           hessian = TRUE)
+                           hessian = !two_param)
 
     times <- 1
-    while (is.null(m)) {
+    while (is.null(m) || (two_param && !isTRUE(m$return_code == 0))) {
       if (times > 10) {
         stop("Laplace approx. failed 10 times. Consider using MCMC sampling instead.")
       }
@@ -51,17 +54,34 @@ fit_motif_model <- function(input, model, model_type = "bayesReact", output_type
       Sys.sleep(1)
       m <- rstan::optimizing(model,
                              data = input,
-                             hessian = TRUE)
+                             hessian = !two_param)
       times <- times + 1
     }
 
-    # construct covariance matrix
-    hessian_matrix <- m$hessian
-    cov_matrix <- solve(-hessian_matrix)
+    # posterior mean and sd of activity parameter for each sample
+    if (two_param) { # a = logit(tau) = log(alpha) - log(beta)
+      alpha <- m$par[paste0("alpha[", 1:input$C, "]")]
+      beta <- m$par[paste0("beta[", 1:input$C, "]")]
+
+      # analytical hessian for (log alpha, log beta), samples are independent
+      trigamma_sum <- trigamma(alpha + beta)
+      hessian_alpha <- -input$K * alpha^2 * (trigamma(alpha) - trigamma_sum)
+      hessian_beta <- -input$K * beta^2 * (trigamma(beta) - trigamma_sum)
+      hessian_alpha_beta <- input$K * alpha * beta * trigamma_sum
+
+      # variance of a (delta method)
+      var_a <- -(hessian_alpha + hessian_beta + 2*hessian_alpha_beta) / (hessian_alpha*hessian_beta - hessian_alpha_beta^2)
+      m_fit_stats <- data.frame(mean = log(alpha) - log(beta), sd = sqrt(var_a))
+    } else {
+      # construct covariance matrix
+      hessian_matrix <- m$hessian
+      cov_matrix <- solve(-hessian_matrix)
+      m_fit_stats <- data.frame(mean = m$par, sd = sqrt(diag(cov_matrix)))
+    }
     cat("Succesfull model fit. \n")
 
     ## Return model fit ##
-    m_fit_stats <- data.frame(mean = m$par, sd = sqrt(diag(cov_matrix)))
+    #m_fit_stats <- data.frame(mean = m$par, sd = sqrt(diag(cov_matrix)))
     m_fit_stats$post_prob <- -(stats::pnorm(0, mean = abs(m_fit_stats$mean), sd = m_fit_stats$sd, log.p = T) + log(2))
     m_fit_stats$activity <- m_fit_stats$post_prob*sign(m_fit_stats$mean)
 
@@ -139,9 +159,8 @@ fit_motif_model <- function(input, model, model_type = "bayesReact", output_type
     m_fit_stats <- rstan::summary(m, probs = c(CI[1], CI[2]))$summary
     m_fit_stats <- as.data.frame(m_fit_stats)
     m_fit_stats <- m_fit_stats[-dim(m_fit_stats)[[1]],] # remove last row with lp__
-    no_act <- if (model_type == "bayesReact_2param") 0.5 else 0 # handle tau from two parameter model
-    m_fit_stats$post_prob <- -(stats::pnorm(0, mean = abs(m_fit_stats$mean - no_act), sd = m_fit_stats$sd, log.p = T) + log(2))
-    m_fit_stats$activity <- m_fit_stats$post_prob*sign(m_fit_stats$mean - no_act)
+    m_fit_stats$post_prob <- -(stats::pnorm(0, mean = abs(m_fit_stats$mean), sd = m_fit_stats$sd, log.p = T) + log(2))
+    m_fit_stats$activity <- m_fit_stats$post_prob*sign(m_fit_stats$mean)
 
     if (model_type == "BF"){
       m_fit_stats$lBF <- lBF

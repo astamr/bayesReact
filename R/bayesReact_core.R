@@ -19,7 +19,7 @@
 #' Alternatively consider parallel::detectCores().
 #' @param MCMC_keep_warmup whether to keep the warm-up iterations or not.
 #' @param posterior_approx algorithm for approximating the posterior distribution: "MCMC" (default) or "Laplace" (faster but slightly less accurate uncertainties).
-#' "Laplace" only works with model = "bayesReact" and output_type = "activity" or "full_model".
+#' "Laplace" only works with model = "bayesReact" or "bayesReact_2param", and output_type = "activity" or "full_model".
 #' @param parallel this parameter should never be changed manually and is used internally by bayesReact_parallel().
 #'
 #' @return Motif activity estimates in a format specified by output_type.
@@ -53,8 +53,8 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
     if (!(posterior_approx %in% c("MCMC", "Laplace"))) {
       stop("posterior_approx must be either \"MCMC\" or \"Laplace\"", call. = F)
     }
-    if (posterior_approx == "Laplace" && (model != "bayesReact" || !(output_type %in% c("activity", "full_model")))) {
-      stop("Laplace approximation only works with the \"bayesReact\" model specification and \"activity\" or \"full_model\" output", call. = F)
+    if (posterior_approx == "Laplace" && (!(model %in% c("bayesReact", "bayesReact_2param")) || !(output_type %in% c("activity", "full_model")))) {
+      stop("Laplace approximation only works with the \"bayesReact\"/\"bayesReact_2param\" model specification and \"activity\" or \"full_model\" output", call. = F)
     }
 
   } else{
@@ -84,21 +84,20 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
       # return 0 format given output type
       if (output_type == "activity") {return(stats::setNames(rep(0, inlist$C), colnames(in_seq_motif_data$FC_rank)))}
       if (output_type == "activity_summary") {
-        no_act_param <- if (model == "bayesReact_2param") 0.5 else 0 # handle 2 param model
         out <- data.frame(
-          mean = rep(no_act_param, inlist$C),
+          mean = rep(0, inlist$C),
           activity = rep(0, inlist$C),
           post_prob = rep(0, inlist$C),
           sd = rep(0, inlist$C),
           stringsAsFactors = FALSE)
-        out[[paste0(CI[1] * 100, "%")]] <- no_act_param
-        out[[paste0(CI[2] * 100, "%")]] <- no_act_param
+        out[[paste0(CI[1] * 100, "%")]] <- 0
+        out[[paste0(CI[2] * 100, "%")]] <- 0
         out$n_eff <- 0
         out$Rhat <- 0
         if (model == "BF") {out$lBF <- 0}
         rownames(out) <- colnames(in_seq_motif_data$FC_rank)
         return(out)}
-      if (output_type == "full_posterior") {return(list(a = matrix(no_act_param, nrow = 1, ncol = inlist$C)))}
+      if (output_type == "full_posterior") {return(list(a = matrix(0, nrow = 1, ncol = inlist$C)))}
       if (output_type == "full_model") {return(NA)}}
 
     # if running in BF mode
@@ -279,6 +278,9 @@ bayesReact_core <- function(lst_data, threshold_motif_prob = 1e-10, threshold_mo
     # generate output list with matrices
     out_matrices <- list(motif_activity = motif_activity)
   }
+
+  # name output columns by model parameters (in parallel, this is done after partition collection)
+  if (!parallel) {out_matrices <- label_2param_output(out_matrices, model, posterior_approx, CI)}
 
   # return matrices
   cat("Done.\n")

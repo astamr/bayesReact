@@ -23,7 +23,7 @@
 #' @param MCMC_cores number of cores, default is equal to the number of chains (which is the maximum number of cores that can be utilized by STAN's MCMC sampler).
 #' @param MCMC_keep_warmup whether to keep the warm-up iterations or not.
 #' @param posterior_approx algorithm for approximating the posterior distribution: "MCMC" (default) or "Laplace" (faster but slightly less accurate uncertainties).
-#' "Laplace" only works with model = "bayesReact" and output_type = "activity".
+#' "Laplace" only works with model = "bayesReact" or "bayesReact_2param", and output_type = "activity".
 #'
 #' @return The function saves output file(s), named 'out_name', to the specified path 'out_path'. If output_type = "activity", the output contains a matrix of dimension cells/samples X motifs with motif activities.
 #' If output_type = "activity_summary", the output contains a list with the cell/sample X motif matrices: "motif_activity" (the motif activity estimates), "motif_post_prob" (the posterior probability of log P(|a| <= 0 | data) + log(2)),
@@ -68,9 +68,9 @@ bayesReact_parallel <- function(lst_data, out_path, out_name = "motif_activity",
     cat("Error: \'posterior_approx\' must be either \"MCMC\" or \"Laplace\"\n", file = logs_con, append = T)
     stop("posterior_approx must be either \"MCMC\" or \"Laplace\"", call. = F)
   }
-  if (posterior_approx == "Laplace" && (model != "bayesReact" || output_type != "activity")) {
-    cat("Error: Laplace approximation only works with the \"bayesReact\" model specification and \"activity\" output\n", file = logs_con, append = T)
-    stop("Laplace approximation only works with the \"bayesReact\" model specification and \"activity\" output", call. = F)
+  if (posterior_approx == "Laplace" && (!(model %in% c("bayesReact", "bayesReact_2param"))  || output_type != "activity")) {
+    cat("Error: Laplace approximation only works with the \"bayesReact\"/\"bayesReact_2param\" model specification and \"activity\" output\n", file = logs_con, append = T)
+    stop("Laplace approximation only works with the \"bayesReact\"/\"bayesReact_2param\" model specification and \"activity\" output", call. = F)
   }
   if (model == "BF" & requireNamespace("bridgesampling", quietly = TRUE) == F) {
     cat("Error: The bridgesampling package is required for model = \"BF\". Please install the package and try again.\n", file = logs_con, append = T)

@@ -60,7 +60,7 @@ Either "bayesReact" (default) or "BF" (Bayes Factor; to compare the performance 
 \item{MCMC_keep_warmup}{whether to keep the warm-up iterations or not.}
 
 \item{posterior_approx}{algorithm for approximating the posterior distribution: "MCMC" (default) or "Laplace" (faster but slightly less accurate uncertainties).
-"Laplace" only works with model = "bayesReact" and output_type = "activity".}
+"Laplace" only works with model = "bayesReact" or "bayesReact_2param", and output_type = "activity".}
 }
 \value{
 The function saves output file(s), named 'out_name', to the specified path 'out_path'. If output_type = "activity", the output contains a matrix of dimension cells/samples X motifs with motif activities.

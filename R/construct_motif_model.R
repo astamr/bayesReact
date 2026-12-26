@@ -95,7 +95,8 @@ construct_motif_model <- function(model = "bayesReact"){
   generated quantities {
     vector[C] a;
     for (c in 1:C) {
-      a[c] = alpha[c] / (alpha[c] + beta[c]);
+      //a[c] = alpha[c] / (alpha[c] + beta[c]);
+      a[c] = log(alpha[c]) - log(beta[c]); // return logit(tau); no activity at a = 0
     }
   }
   '

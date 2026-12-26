@@ -76,7 +76,7 @@ system(paste0("rmdir ", dir)) # remove temp working directory
 ## Save output ##
 cat("Saving output. \n", file = logs_con, append = T)
 if(save_as_bigmat == F){
-  if(model == "BF"){
+  if(model == "BF" & output_type == "activity_summary"){
     motif_activities <- list(motif_activity = motif_activity, motif_post_prob = motif_post_prob, motif_a_mean = motif_a_mean, motif_a_sd = motif_a_sd,
                              motif_a_CI_lower = motif_a_CI_lower, motif_a_CI_upper = motif_a_CI_upper,
                              motif_model_nEff = motif_model_nEff, motif_model_Rhat = motif_model_Rhat, motif_model_lBF = motif_model_lBF)}
@@ -84,6 +84,9 @@ if(save_as_bigmat == F){
     motif_activities <- list(motif_activity = motif_activity, motif_post_prob = motif_post_prob, motif_a_mean = motif_a_mean, motif_a_sd = motif_a_sd,
                              motif_a_CI_lower = motif_a_CI_lower, motif_a_CI_upper = motif_a_CI_upper,
                              motif_model_nEff = motif_model_nEff, motif_model_Rhat = motif_model_Rhat)
+  }
+  if (is.list(motif_activities)) { # name output columns by model parameters
+    motif_activities <- bayesReact:::label_2param_output(motif_activities, model, input_parameters$posterior_approx, input_parameters$CI)
   }
   saveRDS(motif_activities, paste0(out_path, "/", out_name, ".rds")) # gzip compression by default
   cat(paste0("Output has succesfully been saved to ", out_path, "/", out_name, ".rds \n"), file = logs_con, append = T)
